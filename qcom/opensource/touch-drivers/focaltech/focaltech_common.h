@@ -112,7 +112,7 @@
 #define FTS_REG_FOD_DATA                    0xE1
 #define FTS_REG_TPINFO                      0x96
 #define FTS_REG_TPCFG                       0x9D
-#define FTS_REG_POCKET_MODE                 0x9A
+#define FTS_REG_POCKET_MODE                 0xCE
 #define FTS_REG_EDGE_MODE_EN                0x8C
 #define FTS_REG_GAME_MODE_EN                0x99
 #define FTS_REG_DIFF_MODE_EN                0x9E

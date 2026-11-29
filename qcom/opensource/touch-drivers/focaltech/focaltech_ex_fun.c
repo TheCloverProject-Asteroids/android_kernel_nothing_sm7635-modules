@@ -483,7 +483,7 @@ static int fts_pocket_mode_show(struct seq_file *s, void *unused)
     fts_read_reg(FTS_REG_POCKET_MODE, &val);
 
     seq_printf(s, "POCKET Mode:%s\n", ts_data->pocket_mode ? "On" : "Off");
-    seq_printf(s, "POCKET Mode:Reg(0x9A)=%d\n", val);
+    seq_printf(s, "POCKET Mode:Reg(0xCE)=%d\n", val);
     mutex_unlock(&ts_data->input_dev->mutex);
 
     return 0;
