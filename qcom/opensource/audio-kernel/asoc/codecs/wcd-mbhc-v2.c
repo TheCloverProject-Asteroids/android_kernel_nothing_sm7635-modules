@@ -1034,7 +1034,7 @@ static void wcd_mbhc_swch_irq_handler(struct wcd_mbhc *mbhc)
 
 	if ((mbhc->current_plug == MBHC_PLUG_TYPE_NONE) &&
 	    detection_type) {
-		if (is_dio4482()) {
+		if (is_fsa4480_odm_method()) {
 			pr_info("%s: mbhc detect plug in, before sleep 100ms\n", __func__);
 			msleep(100);
 			pr_info("%s: mbhc detect plug in, after sleep 100ms\n", __func__);
@@ -1145,7 +1145,7 @@ static void wcd_mbhc_swch_irq_handler(struct wcd_mbhc *mbhc)
 		extcon_set_state_sync(mbhc->extdev, extdev_type, 0);
 
 		if (mbhc->mbhc_cfg->enable_usbc_analog) {
-			if (is_dio4482()) {
+			if (is_fsa4480_odm_method()) {
 				odm_wcd_sleep_before();
 				pr_info("%s: plug out, before sleep 900ms\n", __func__);
 				msleep(900);
