@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2002,2007-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
 #include <asm/cacheflush.h>
@@ -522,7 +522,7 @@ static vm_fault_t kgsl_paged_vmfault(struct kgsl_memdesc *memdesc,
 {
 	int pgoff, ret;
 	struct page *page;
-	unsigned int offset = vmf->address - vma->vm_start;
+	u64 offset = ((u64)vma->vm_pgoff << PAGE_SHIFT) + (vmf->address - vma->vm_start);
 
 	if (offset >= memdesc->size)
 		return VM_FAULT_SIGBUS;
@@ -1176,18 +1176,22 @@ static void _kgsl_free_pages(struct kgsl_memdesc *memdesc)
 	WARN(!list_empty(&memdesc->shmem_page_list),
 	     "KGSL shmem page list is not empty\n");
 
-	for (i = 0; i < memdesc->page_count; i++)
-		if (memdesc->pages[i])
-			put_page(memdesc->pages[i]);
+	for (i = 0; i < memdesc->page_count;) {
+		int n;
+
+		if (!memdesc->pages[i]) {
+			i++;
+			continue;
+		}
+
+		n = 1 << compound_order(memdesc->pages[i]);
+		put_page(memdesc->pages[i]);
+
+		i += n;
+	}
 
 	SHMEM_I(memdesc->shmem_filp->f_mapping->host)->android_vendor_data1 = 0;
 	fput(memdesc->shmem_filp);
-}
-
-/* If CONFIG_QCOM_KGSL_USE_SHMEM is defined we don't use compound pages */
-static u32 kgsl_get_page_order(struct page *page)
-{
-	return 0;
 }
 #else
 void kgsl_register_shmem_callback(void) { }
@@ -1216,11 +1220,6 @@ static void kgsl_free_page(struct page *p)
 static void _kgsl_free_pages(struct kgsl_memdesc *memdesc)
 {
 	kgsl_pool_free_pages(memdesc->pages, memdesc->page_count);
-}
-
-static u32 kgsl_get_page_order(struct page *page)
-{
-	return compound_order(page);
 }
 #endif
 
@@ -1325,7 +1324,7 @@ static int _kgsl_alloc_pages(struct kgsl_memdesc *memdesc,
 			}
 
 			for (i = 0; i < count; ) {
-				int n = 1 << kgsl_get_page_order(local[i]);
+				int n = 1 << compound_order(local[i]);
 
 				kgsl_free_page(local[i]);
 				i += n;
@@ -1529,6 +1528,7 @@ void kgsl_free_secure_page(struct page *page)
 {
 	struct sg_table sgt;
 	struct scatterlist sgl;
+	int ret;
 
 	if (!page)
 		return;
@@ -1539,8 +1539,16 @@ void kgsl_free_secure_page(struct page *page)
 	sg_init_table(&sgl, 1);
 	sg_set_page(&sgl, page, PAGE_SIZE, 0);
 
-	kgsl_unlock_sgt(&sgt);
-	__free_page(page);
+	ret = kgsl_unlock_sgt(&sgt);
+	if (ret)
+		/*
+		 * Unlock of the secure page failed. This page will be
+		 * stuck in secure side forever and is unrecoverable.
+		 * Give up on this page and don't free it.
+		 */
+		pr_err("kgsl_unlock_sgt failed ret %d\n", ret);
+	else
+		__free_page(page);
 }
 
 struct page *kgsl_alloc_secure_page(void)
