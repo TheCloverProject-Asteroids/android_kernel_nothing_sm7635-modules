@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * Copyright (c) 2021-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  * Copyright (c) 2016-2021, The Linux Foundation. All rights reserved.
  */
 
@@ -92,6 +92,8 @@ static void msm_parse_mode_priv_info(const struct msm_display_mode *msm_mode,
 		dsi_mode->dsi_mode_flags |= DSI_MODE_FLAG_POMS_TO_CMD;
 	if (msm_is_mode_seamless_dyn_clk(msm_mode))
 		dsi_mode->dsi_mode_flags |= DSI_MODE_FLAG_DYN_CLK;
+	if (msm_is_mode_seamless_autorefresh(msm_mode))
+		dsi_mode->dsi_mode_flags |= DSI_MODE_FLAG_AUTOREFRESH;
 	if (msm_is_mode_bpp_switch(msm_mode))
 		dsi_mode->dsi_mode_flags |= DSI_MODE_FLAG_NONDSC_BPP_SWITCH;
 }
@@ -162,6 +164,8 @@ static void dsi_convert_to_msm_mode(const struct dsi_display_mode *dsi_mode,
 		msm_mode->private_flags |= MSM_MODE_FLAG_SEAMLESS_POMS_CMD;
 	if (dsi_mode->dsi_mode_flags & DSI_MODE_FLAG_DYN_CLK)
 		msm_mode->private_flags |= MSM_MODE_FLAG_SEAMLESS_DYN_CLK;
+	if (dsi_mode->dsi_mode_flags & DSI_MODE_FLAG_AUTOREFRESH)
+		msm_mode->private_flags |= MSM_MODE_FLAG_SEAMLESS_AUTOREFRESH;
 	if (dsi_mode->dsi_mode_flags & DSI_MODE_FLAG_NONDSC_BPP_SWITCH)
 		msm_mode->private_flags |= MSM_MODE_FLAG_NONDSC_BPP_SWITCH;
 }
@@ -437,14 +441,6 @@ static bool _dsi_bridge_mode_validate_and_fixup(struct drm_bridge *bridge,
 		return rc;
 	}
 
-	/*
-	 * DMS Flag if set during active changed condition cannot be
-	 * treated as seamless. Hence, removing DMS flag in such cases.
-	 */
-	if ((adj_mode->dsi_mode_flags & DSI_MODE_FLAG_DMS) &&
-			crtc_state->active_changed)
-		adj_mode->dsi_mode_flags &= ~DSI_MODE_FLAG_DMS;
-
 	/* No DMS/VRR when drm pipeline is changing */
 	if (!dsi_display_mode_match(&cur_dsi_mode, adj_mode,
 		DSI_MODE_MATCH_FULL_TIMINGS) &&
@@ -462,6 +458,17 @@ static bool _dsi_bridge_mode_validate_and_fixup(struct drm_bridge *bridge,
 			adj_mode->timing.refresh_rate,
 			adj_mode->pixel_clk_khz,
 			adj_mode->panel_mode_caps);
+	}
+
+	/*
+	 * DMS Flag if set during active changed condition cannot be
+	 * treated as seamless. Hence, removing DMS flag in such cases.
+	 */
+	if ((adj_mode->dsi_mode_flags & DSI_MODE_FLAG_DMS) &&
+			crtc_state->active_changed) {
+		DSI_INFO("removing DMS flag splash:%d flags:0x%x\n",
+				display->is_cont_splash_enabled, adj_mode->dsi_mode_flags);
+		adj_mode->dsi_mode_flags &= ~DSI_MODE_FLAG_DMS;
 	}
 
 	if (!dsi_display_mode_match(&cur_dsi_mode, adj_mode,
@@ -721,6 +728,9 @@ int dsi_conn_get_mode_info(struct drm_connector *connector,
 		memcpy(&mode_info->roi_caps, &dsi_mode->priv_info->roi_caps,
 			sizeof(dsi_mode->priv_info->roi_caps));
 	}
+
+	mode_info->panel_self_refresh_rate =
+		dsi_mode->priv_info->panel_self_refresh_rate;
 
 	mode_info->allowed_mode_switches =
 		dsi_mode->priv_info->allowed_mode_switch;
