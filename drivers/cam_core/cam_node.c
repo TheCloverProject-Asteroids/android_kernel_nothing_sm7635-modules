@@ -426,6 +426,7 @@ static int __cam_node_handle_release_dev(struct cam_node *node,
 {
 	int rc = 0;
 	struct cam_context *ctx = NULL;
+	bool put_ctx = false;
 
 	if (!release)
 		return -EINVAL;
@@ -460,22 +461,23 @@ static int __cam_node_handle_release_dev(struct cam_node *node,
 		if (rc)
 			CAM_ERR(CAM_CORE, "context release failed for node %s",
 				node->name);
+
+		put_ctx = true;
 	} else {
 		CAM_WARN(CAM_CORE,
 			"node %s context id %u state %d invalid to release hdl",
 			node->name, ctx->ctx_id, ctx->state);
-		goto destroy_dev_hdl;
 	}
 
-	cam_context_putref(ctx);
-
-destroy_dev_hdl:
 	rc = cam_destroy_device_hdl(release->dev_handle);
 	if (rc)
 		CAM_ERR(CAM_CORE, "destroy device hdl failed for node %s",
 			node->name);
 	else
 		ctx->dev_hdl = -1;
+
+	if (put_ctx)
+		cam_context_putref(ctx);
 
 	CAM_DBG(CAM_CORE, "[%s] Release ctx_id=%d, refcount=%d",
 		node->name, ctx->ctx_id,
@@ -855,6 +857,7 @@ int cam_node_handle_ioctl(struct cam_node *node, struct cam_control *cmd)
 	}
 	case CAM_ACQUIRE_HW: {
 		uint32_t api_version;
+		uint32_t struct_version;
 		void *acquire_ptr = NULL;
 		size_t acquire_size;
 
@@ -889,6 +892,16 @@ int cam_node_handle_ioctl(struct cam_node *node, struct cam_control *cmd)
 		}
 
 		if (api_version == 1) {
+			struct_version =
+				((struct cam_acquire_hw_cmd_v1 *)acquire_ptr)->struct_version;
+			if (struct_version != api_version) {
+				CAM_ERR(CAM_CORE,
+					"Unmatched struct api version %u and struct version %u",
+					api_version, struct_version);
+				rc = -EINVAL;
+				goto acquire_kfree;
+			}
+
 			rc = __cam_node_handle_acquire_hw_v1(node, acquire_ptr);
 			if (rc) {
 				CAM_ERR(CAM_CORE,
@@ -896,6 +909,16 @@ int cam_node_handle_ioctl(struct cam_node *node, struct cam_control *cmd)
 				goto acquire_kfree;
 			}
 		} else if (api_version == 2) {
+			struct_version =
+				((struct cam_acquire_hw_cmd_v2 *)acquire_ptr)->struct_version;
+			if (struct_version != api_version) {
+				CAM_ERR(CAM_CORE,
+					"Unmatched struct api version %u and struct version %u",
+					api_version, struct_version);
+				rc = -EINVAL;
+				goto acquire_kfree;
+			}
+
 			rc = __cam_node_handle_acquire_hw_v2(node, acquire_ptr);
 			if (rc) {
 				CAM_ERR(CAM_CORE,
@@ -1029,6 +1052,11 @@ release_kfree:
 	case CAM_DUMP_REQ: {
 		struct cam_dump_req_cmd dump;
 
+		if (!cam_debugfs_available())
+		{
+			CAM_DBG(CAM_CORE, "Dump request disabled");
+			return 0;
+		}
 		if (copy_from_user(&dump, u64_to_user_ptr(cmd->handle),
 			sizeof(dump))) {
 			rc = -EFAULT;
