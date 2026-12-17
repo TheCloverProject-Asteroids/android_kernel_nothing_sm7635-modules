@@ -458,4 +458,5 @@ int dsi_panel_set_lhbm_state(struct dsi_panel *panel, unsigned long fp_status);
 
 int send_refreshrate_cmd(struct dsi_panel *panel, int refreshrate);
 
+int dsi_panel_send_panel_sync_dcs(struct dsi_panel *panel);
 #endif /* _DSI_PANEL_H_ */
