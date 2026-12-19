@@ -101,7 +101,7 @@
 #define SWRM_MAJOR_VERSION(x) (x & 0xFFFFFF00)
 #define SWR_BASECLK_VAL_1_FOR_19P2MHZ  (0x1)
 #define SWRS_DEVID_COMBINE(cls_id, addr_id)	\
-			(((long)(cls_id) << 32) | (addr_id))
+			(((unsigned long)(u32)(cls_id) << 32) | (u32)(addr_id))
 #define WCD9378_TX_DEVID (0x1001170223)
 #define WCD9378_RX_DEVID (0x1001170224)
 
