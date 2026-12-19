@@ -2923,9 +2923,17 @@ static ssize_t store_fp_status(struct kobject *kobj,struct kobj_attribute *attr,
 {
 	int rc = 0;
 	int mode = 0;
+	unsigned long val = 0;
 	struct sde_connector *sde_conn = panel_feature_sde_conn;
 
-	rc = kstrtoul(buf, 0, &fp_status);
+	if (!sde_conn)
+		return -ENODEV;
+
+	rc = kstrtoul(buf, 0, &val);
+	if (rc)
+		return rc;
+
+	fp_status = val;
 
 	if (!fp_status) {
 		mutex_lock(&sde_conn->lock);
@@ -2940,7 +2948,7 @@ static ssize_t store_fp_status(struct kobject *kobj,struct kobj_attribute *attr,
 
 static ssize_t show_fp_status(struct kobject *kobj, struct kobj_attribute *attr, char *buf)
 {
-	return sprintf(buf, "%d\n", fp_status);
+	return sprintf(buf, "%lu\n", fp_status);
 }
 
 static ssize_t show_brightnessid(struct kobject *kobj, struct kobj_attribute *attr, char *buf)
