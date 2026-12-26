@@ -987,6 +987,7 @@ int dsi_display_check_status(struct drm_connector *connector, void *display,
 	u32 status_mode;
 	int rc = 0x1;
 	int te_rechecks = 1;
+	bool report_recovery = te_check_override;
 
 	if (!dsi_display || !dsi_display->panel)
 		return -EINVAL;
@@ -1054,19 +1055,19 @@ int dsi_display_check_status(struct drm_connector *connector, void *display,
 
 	if (rc <= 0 && te_check_override)
 		rc = dsi_display_status_check_te(dsi_display, te_rechecks);
-	if (rc > 0) {
+	if (rc > 0 || !report_recovery) {
 		dsi_display_set_ctrl_esd_check_flag(dsi_display, false);
-		if (te_check_override && panel->esd_config.esd_enabled == false)
+		if (rc > 0 && te_check_override && panel->esd_config.esd_enabled == false)
 			rc = dsi_display_status_check_te(dsi_display,
 					te_rechecks);
 	}
 
 	/* Handle Panel failures during display disable sequence */
-	if (rc <= 0) {
+	if (rc <= 0 && report_recovery) {
 		atomic_set(&panel->esd_recovery_pending, 1);
 	} else {
 		atomic_set(&panel->esd_recovery_pending, 0);
-		/* Enable error interrupts post an ESD success */
+		/* Enable error interrupts post an ESD check */
 		dsi_display_toggle_error_interrupt_status(dsi_display, true);
 	}
 

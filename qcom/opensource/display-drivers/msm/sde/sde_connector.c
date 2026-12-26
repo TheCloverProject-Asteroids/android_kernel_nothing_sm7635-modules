@@ -3338,7 +3338,6 @@ int sde_connector_esd_status(struct drm_connector *conn)
 static void sde_connector_check_status_work(struct work_struct *work)
 {
 	struct sde_connector *conn;
-	struct dsi_display *display;
 	u32 interval;
 	int rc = 0;
 	struct device *dev;
@@ -3382,14 +3381,7 @@ static void sde_connector_check_status_work(struct work_struct *work)
 		 * Do not report panel dead on ESD check failures in AOSP/PixelOS.
 		 * Reporting panel dead permanently disables KMS commits and causes
 		 * unrecoverable black screen after sleep requiring hard restart.
-		 * Clear esd_recovery_pending since recovery is suppressed so DCS
-		 * transfers (backlight, fps) and panel disable continue working.
 		 */
-		if (conn->connector_type == DRM_MODE_CONNECTOR_DSI) {
-			display = (struct dsi_display *)conn->display;
-			if (display && display->panel)
-				atomic_set(&display->panel->esd_recovery_pending, 0);
-		}
 		SDE_ERROR("esd check status failed (rc=%d), ignoring to prevent screen lockout\n", rc);
 	}
 
